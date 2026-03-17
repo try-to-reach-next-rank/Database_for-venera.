@@ -1,0 +1,281 @@
+%% =====================
+%% SCHEMA: MANAGEMENT
+%% =====================
+
+teams ||--o{ team_members : "has"
+teams ||--o{ ApiKeys : "owns"
+teams ||--o{ facilities : "manages"
+teams ||--o{ knowledge_bases : "owns"
+teams ||--o{ conversations : "has"
+teams ||--o{ conversion_jobs : "runs"
+teams ||--o{ api_flows : "builds"
+
+ApiKeys ||--o{ ApiKeyPermissions : "has"
+Permissions ||--o{ ApiKeyPermissions : "has"
+ApiKeys ||--o{ api_requests : "generates"
+
+%% =====================
+%% SCHEMA: MEDICAL
+%% =====================
+
+facilities ||--o{ patients : "treats"
+facilities ||--o{ facility_identity_index : "registers"
+patients ||--o| patient_histories : "has"
+patients ||--o{ facility_identity_index : "maps_to"
+
+%% =====================
+%% SCHEMA: AI CORE
+%% =====================
+
+teams ||--o{ user_memories : "isolates"
+knowledge_bases ||--o{ kb_records : "contains"
+conversations ||--o{ user_memories : "sources"
+conversations ||--o| conversation_summaries : "has"
+
+%% =====================
+%% SCHEMA: OPERATIONS
+%% =====================
+
+conversations ||--o{ messages : "has"
+api_flows ||--o{ flow_executions : "logs"
+
+%% =====================
+%% ENTITY DEFINITIONS
+%% =====================
+
+teams {
+    bigint id PK
+    uuid uuid UK
+    string name
+    string owner_user_id
+    enum billing_tier
+    boolean is_active
+    timestamp created_at
+    timestamp updated_at
+}
+
+team_members {
+    bigint id PK
+    bigint team_id FK
+    string user_id
+    string email
+    enum role
+    enum status
+    timestamp created_at
+    timestamp updated_at
+}
+
+ApiKeys {
+    bigint id PK
+    bigint team_id FK
+    string user_id
+    string hint
+    string hashed_key UK
+    string name
+    text description
+    timestamp expired_at
+    boolean is_active
+    timestamp created_at
+    timestamp updated_at
+}
+
+Permissions {
+    bigint id PK
+    string name UK
+    text description
+    timestamp created_at
+    timestamp updated_at
+}
+
+ApiKeyPermissions {
+    bigint apikey_id PK,FK
+    bigint permission_id PK,FK
+}
+
+api_requests {
+    bigint id PK
+    string request_id UK
+    bigint api_key_id FK "Nullable for unauthorized reqs"
+    string user_id
+    string api_key_hint
+    string method
+    string path
+    string query_params
+    int status_code
+    int latency_ms
+    int request_bytes
+    int response_bytes
+    text error
+    string ip_address
+    string user_agent
+    timestamp created_at
+}
+
+%% =====================
+
+facilities {
+    bigint id PK
+    uuid uuid UK
+    bigint team_id FK
+    string name
+    string code
+    string address
+    string region
+    string user_id
+    timestamp created_at
+    timestamp updated_at
+}
+
+patients {
+    bigint id PK
+    uuid uuid UK
+    bigint facility_id FK
+    string first_name
+    string last_name
+    date dob
+    enum gender_at_birth
+    string mrn
+    string address
+    string user_id
+    timestamp created_at
+    timestamp updated_at
+}
+
+patient_histories {
+    bigint id PK
+    bigint patient_id FK,UK
+    string user_id
+    int visit_count
+    int source_count
+    jsonb history_json
+    timestamp created_at
+    timestamp updated_at
+}
+
+facility_identity_index {
+    bigint id PK
+    string identity_hash UK
+    bigint facility_id FK
+    bigint patient_id FK
+    string resource_type
+    int resource_count
+    timestamp created_at
+    timestamp updated_at
+}
+
+%% =====================
+
+knowledge_bases {
+    bigint id PK
+    string kb_id UK
+    bigint team_id FK
+    string name
+    string kb_type
+    text description
+    string source_url
+    boolean is_public
+    int record_count
+    jsonb metadata_json
+    string user_id
+    timestamp created_at
+    timestamp updated_at
+}
+
+kb_records {
+    bigint id PK
+    string kb_id FK
+    string record_id
+    text content
+    vector embedding_vector
+    string source_url
+    jsonb record_metadata
+    timestamp created_at
+    timestamp updated_at
+}
+
+user_memories {
+    bigint id PK
+    bigint team_id FK
+    string user_id
+    string category
+    string key
+    text value
+    float confidence
+    string source
+    bigint source_conv_id FK
+    jsonb metadata_json
+    timestamp created_at
+    timestamp updated_at
+}
+
+conversation_summaries {
+    bigint id PK
+    bigint conversation_id FK,UK
+    string user_id
+    text summary
+    int message_count
+    jsonb topics
+    timestamp created_at
+    timestamp updated_at
+}
+
+%% =====================
+
+conversations {
+    bigint id PK
+    uuid uuid UK
+    bigint team_id FK
+    bigint patient_id FK
+    string user_id
+    string title
+    enum status
+    timestamp created_at
+    timestamp updated_at
+}
+
+messages {
+    bigint id PK
+    bigint conversation_id FK
+    enum role
+    text content
+    int tokens_used
+    jsonb metadata_json
+    timestamp created_at
+}
+
+conversion_jobs {
+    bigint id PK
+    bigint team_id FK
+    string user_id
+    enum input_format
+    string output_format
+    string input_file_path
+    jsonb output_data_json
+    enum status
+    text error_log
+    timestamp created_at
+    timestamp updated_at
+}
+
+api_flows {
+    bigint id PK
+    uuid uuid UK
+    bigint team_id FK
+    string user_id
+    string name
+    jsonb flow_definition_json
+    string packed_endpoint
+    boolean is_active
+    timestamp created_at
+    timestamp updated_at
+}
+
+flow_executions {
+    bigint id PK
+    bigint flow_id FK
+    string user_id
+    enum status
+    jsonb execution_log
+    int latency_ms
+    timestamp created_at
+}
